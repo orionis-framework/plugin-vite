@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import picomatch from 'picomatch'
 import { emitAssets, serveAssets } from './assets.js'
-import { publishMarker, relativePath } from './shared.js'
+import { registerMarker, relativePath } from './shared.js'
 
 const execute = promisify(execFile)
 const defaultEntry = 'resources/js/app.js'
@@ -131,7 +131,7 @@ function browserOrigin(server, address) {
 }
 
 /**
- * Configure Vite for templates that use the Orionis Python provider.
+ * Configure Vite for Jinja templates served by Orionis.
  *
  * @param {string|string[]|import('./index.js').OrionisOptions} [options] Entry paths or plugin options.
  * @returns {import('vite').Plugin} Vite hooks for assets, application paths and reloads.
@@ -206,26 +206,12 @@ export default function orionis(options = {}) {
       if (options.assets) serveAssets(server, options.assets)
       const http = server.httpServer
       if (!http) throw new Error('The Orionis hot file requires a listening Vite HTTP server')
-      let release
-      const close = () => {
-        clearTimeout(refreshTimer)
-        if (!release) return
-        const cleanup = release
-        release = undefined
-        process.off('exit', close)
-        cleanup()
-      }
-      http.once('listening', () => {
-        const address = http.address()
-        if (!address || typeof address === 'string') throw new Error('Expected a TCP address for Vite')
+      http.once('close', () => clearTimeout(refreshTimer))
+      registerMarker(http, paths.hotFile, entries, address => {
         const origin = browserOrigin(server, address)
         server.config.server.origin ??= origin
-        const baseUrl = new URL(server.config.base, origin).href
-        const marker = { schema: 1, instance: randomUUID(), baseUrl, entries }
-        release = publishMarker(paths.hotFile, JSON.stringify(marker) + '\n', { heartbeat: true })
-        process.once('exit', close)
+        return new URL(server.config.base, origin).href
       })
-      http.once('close', close)
     },
   }
 }

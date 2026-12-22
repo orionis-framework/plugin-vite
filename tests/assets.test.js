@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { build, createServer } from 'vite'
-import orionis from '../index.js'
+import orionis from '@orionis-framework/vite-plugin'
 
 test('template-only images are served in development and emitted under their source keys', async t => {
   const root = await mkdtemp(join(tmpdir(), 'orionis template assets '))

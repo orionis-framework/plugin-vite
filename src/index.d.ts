@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 
-/** Configure the Vite integration for the Orionis Python provider. */
+/** Configure the Vite integration for Orionis templates. */
 export interface OrionisOptions {
   /** Resolve entry paths from the Orionis root. Default to resources/js/app.js. */
   input?: string | string[]

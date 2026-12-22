@@ -6,41 +6,42 @@
   "author": "Raúl Mauricio Uñate Castro",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/orionis-framework/plugin-vite.git",
-    "directory": "node"
+    "url": "git+https://github.com/orionis-framework/plugin-vite.git"
   },
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
-      "types": "./index.d.ts",
-      "import": "./index.js"
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
     },
     "./inertia": {
-      "types": "./inertia.d.ts",
-      "import": "./inertia.js"
+      "types": "./src/inertia.d.ts",
+      "import": "./src/inertia.js"
     },
     "./inertia-vue": {
-      "types": "./inertia-vue.d.ts",
-      "import": "./inertia-vue.js"
+      "types": "./src/inertia-vue.d.ts",
+      "import": "./src/inertia-vue.js"
     }
   },
-  "files": [
-    "index.js", "index.d.ts", "assets.js", "shared.js",
-    "inertia.js", "inertia.d.ts",
-    "inertia-vue.js", "inertia-vue.d.ts", "inertia-vue-client.d.ts",
-    "LICENSE", "README.md"
-  ],
+  "files": ["src/*.js", "src/*.d.ts", "LICENSE", "README.md"],
   "engines": { "node": "^20.19.0 || >=22.12.0" },
   "peerDependencies": { "@inertiajs/vite": "^3.11.0", "vite": "^8.4.1" },
   "peerDependenciesMeta": { "@inertiajs/vite": { "optional": true } },
   "dependencies": { "picomatch": "^4.0.7", "tinyglobby": "0.2.17" },
   "devDependencies": {
+    "@inertiajs/react": "3.12.0",
+    "@inertiajs/svelte": "3.12.0",
     "@inertiajs/vite": "3.12.0",
     "@inertiajs/vue3": "3.12.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@vitejs/plugin-react": "6.3.1",
     "@vitejs/plugin-vue": "6.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "svelte": "5.62.0",
     "vite": "8.4.1",
     "vue": "3.5.46"
   },
-  "scripts": { "test": "node --test" }
+  "scripts": { "test": "node --test \"tests/*.test.js\"" }
 }

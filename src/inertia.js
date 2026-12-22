@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import inertia from '@inertiajs/vite'
-import { publishMarker, relativePath } from './shared.js'
+import { registerMarker, relativePath } from './shared.js'
 
 const host = '127.0.0.1'
 
@@ -63,23 +63,6 @@ function production(config, root, application, entry, ssr) {
   }
 }
 
-/** Publish a loopback address while the local HTTP server is listening. */
-function registerOrigin(server, marker) {
-  const http = server.httpServer
-  if (!http || server.config.server.https) return
-  http.once('listening', () => {
-    const address = http.address()
-    if (!address || typeof address === 'string' || address.address !== host) return
-    const release = publishMarker(marker, `http://${host}:${address.port}`)
-    const cleanup = () => {
-      process.off('exit', cleanup)
-      release()
-    }
-    http.once('close', cleanup)
-    process.once('exit', cleanup)
-  })
-}
-
 /**
  * Configure native Inertia pages for the Orionis application.
  *
@@ -109,8 +92,12 @@ export default function orionis({ entry = 'resources/js/app.ts', appRoot = '.' }
         return { appType: 'custom', publicDir: false, ...options }
       },
       configureServer(server) {
+        if (!server.httpServer || server.config.server.https) return
         const application = applicationRoot(server.config.root, appRoot)
-        registerOrigin(server, resolve(application, 'storage/framework/vite.hot'))
+        const marker = resolve(application, 'storage/framework/vite.hot')
+        registerMarker(server.httpServer, marker, [input], address => {
+          if (address.address === host) return `http://${host}:${address.port}/`
+        })
       },
     },
     { ...inertia({ ssr: false }), apply: (_, env) => !env.isSsrBuild },

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { build, createServer } from 'vite'
-import orionis from '../index.js'
+import orionis from '@orionis-framework/vite-plugin'
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 const entry = 'resources/js/app.js'
@@ -83,7 +83,7 @@ test('vite build --ssr uses a private output and an explicit CLI entry takes pre
     cwd: paths.root, windowsHide: true, timeout: 45_000,
   })
   await writeFile(join(paths.root, 'vite.config.mjs'), [
-    "import orionis from '../index.js'",
+    "import orionis from '../src/index.js'",
     "export default { plugins: [orionis({ ssr: 'resources/js/ssr.js', python: process.execPath })] }",
   ].join('\n'))
   for (const name of ['ssr', 'alternate']) {
