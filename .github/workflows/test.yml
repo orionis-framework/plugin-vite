@@ -1,0 +1,89 @@
+name: Vite
+
+on:
+  push:
+    branches: [1.x]
+  pull_request:
+    branches: [1.x]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    name: Node ${{ matrix.node }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: node
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: node/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm test
+      - name: Verify the publishable archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(npm pack --silent --ignore-scripts)
+          mkdir "$RUNNER_TEMP/vite-consumer"
+          mv "$archive" "$RUNNER_TEMP/vite-consumer/plugin.tgz"
+          cd "$RUNNER_TEMP/vite-consumer"
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund ./plugin.tgz vite@8.4.1 @inertiajs/vite@3.12.0
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import orionis from '@orionis-framework/vite-plugin'
+          import inertia from '@orionis-framework/vite-plugin/inertia'
+          import vue from '@orionis-framework/vite-plugin/inertia-vue'
+          assert.equal(typeof orionis, 'function')
+          assert.equal(typeof vue, 'function')
+          assert.ok(inertia().some(plugin => plugin.name === 'orionis:inertia'))
+          JS
+
+  provider:
+    name: Python provider / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install and verify the Python provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          if [[ -d .venv/Scripts ]]; then
+            source .venv/Scripts/activate
+          else
+            source .venv/bin/activate
+          fi
+          python -m pip install ./python ruff==0.15.16
+          ruff check python
+          ruff format --check python
+          npm exec --yes --package=pyright@1.1.414 -- pyright
+          python -B -m unittest discover -s python/tests -v

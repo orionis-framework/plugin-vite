@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orionis-vite"
+version = "0.1.2"
+description = "Vite development and production assets for Orionis applications"
+authors = [{ name = "Raúl Mauricio Uñate Castro" }]
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["orionis>=1.10.3,<2", "MarkupSafe>=3.0.4,<4"]
+
+[project.urls]
+Repository = "https://github.com/orionis-framework/plugin-vite"
+Documentation = "https://github.com/orionis-framework/plugin-vite/tree/1.x/python"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+orionis_vite = ["py.typed"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+# Let the Ruff formatter decide when to add trailing commas.
+ignore = ["COM812"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
