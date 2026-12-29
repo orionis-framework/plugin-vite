@@ -48,7 +48,8 @@ jobs:
       - run: npm test
       - run: uv venv --python 3.14 .venv
       - name: Install the published Orionis distribution
-        run: uv pip install --only-binary=:all: orionis==${{ env.ORIONIS_FRAMEWORK_VERSION }}
+        run: >-
+          uv pip install --only-binary=:all: orionis==${{ env.ORIONIS_FRAMEWORK_VERSION }}
       - name: Exercise Reactor, Jinja, Inertia and translations
         env:
           ORIONIS_PYTHON: ${{ github.workspace }}/.venv/${{ runner.os == 'Windows' && 'Scripts/python.exe' || 'bin/python' }}
