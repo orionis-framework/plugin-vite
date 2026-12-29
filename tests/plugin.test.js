@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -199,6 +199,79 @@ test('invalid input paths are rejected before starting Vite', () => {
   assert.throws(() => orionis('/absolute/app.js'))
   assert.doesNotThrow(() => orionis('resources/js/main.js'))
   assert.doesNotThrow(() => orionis(['resources/js/app.js', 'resources/js/admin.js']))
+  for (const path of ['app%20.js', 'app\n.js', 'dir./app.js', 'dir /app.js', 'app.js ', 'dir/\ud800.js']) {
+    assert.throws(() => orionis(path))
+    assert.throws(() => orionis({ ssr: path }))
+  }
+  assert.doesNotThrow(() => orionis('resources\\js\\mi página 🌌.js'))
+})
+
+test('reject inconsistent Reactor URLs and output paths before Vite writes files', async t => {
+  for (const overrides of [
+    { publicPath: packageRoot }, { hotFile: join(packageRoot, 'vite.hot') },
+    { buildDirectory: '../outside' }, { manifestFilename: 'file%20name.json' },
+    ...['//static.test', 'https://user@static.test', '/public/../private', '/a b', '/build?x'].map(publicUrl => ({ publicUrl })),
+  ]) {
+    const { root } = await fixture(t, overrides)
+    const plugin = orionis({ python: process.execPath })
+    await assert.rejects(plugin.config({ root }, { command: 'build' }), /inside|relative|separate/)
+  }
+})
+
+test('keep development markers private and reject redirected output paths', async t => {
+  const paths = await fixture(t)
+  const { root, publicPath, hotFile } = paths
+  const configure = () => orionis({ python: process.execPath }).config({ root }, { command: 'build' })
+  await mkdir(publicPath)
+  await symlink(publicPath, dirname(hotFile), 'junction')
+  await assert.rejects(configure(), /without links/)
+  await rm(dirname(hotFile), { recursive: true })
+  await mkdir(dirname(hotFile))
+  await link(join(root, entry), hotFile)
+  await assert.rejects(configure(), /without links/)
+  await rm(hotFile)
+  await symlink(dirname(hotFile), join(publicPath, 'build'), 'junction')
+  await assert.rejects(configure(), /without links/)
+  assert.equal(existsSync(hotFile), false)
+})
+
+test('reject public assets hidden from the framework and oversized manifests', async t => {
+  const { root } = await fixture(t)
+  const plugin = orionis({ python: process.execPath })
+  const { build: { outDir: dir } } = await plugin.config({ root }, { command: 'build' })
+  const verify = bundle => plugin.generateBundle.handler({ dir }, bundle)
+  assert.throws(() => verify({ 'assets/.private/app.js': {} }), /hidden/)
+  assert.throws(() => verify({ '.vite/manifest.json': { source: Buffer.alloc(8 * 1024 * 1024 + 1) } }), /8 MiB/)
+  assert.doesNotThrow(() => verify({ '.vite/manifest.json': { source: '{}' } }))
+})
+
+test('validate the dev origin and path before registering the listening event', async t => {
+  const { root } = await fixture(t)
+  const plugin = orionis({ python: process.execPath })
+  await plugin.config({ root }, { command: 'serve' })
+  const configure = (origin, base = '/') => plugin.configureServer({ config: { base, server: { origin } } })
+  for (const origin of ['http://0.0.0.0:5173', 'http://user@localhost', 'https://localhost?', 'ftp://localhost']) {
+    assert.throws(() => configure(origin), /server\.origin/)
+  }
+  assert.throws(() => configure(undefined, '//other.test/'))
+  assert.throws(() => configure(undefined, '/foo%20bar/'))
+})
+
+test('reject an oversized UTF-8 hot file without replacing the active marker', async t => {
+  const { root, hotFile } = await fixture(t)
+  await mkdir(dirname(hotFile))
+  await writeFile(hotFile, 'current')
+  const input = Array.from({ length: 500 }, (_, i) => 'resources/js/' + 'é'.repeat(70) + i + '.js')
+  const server = await createServer({
+    root, configFile: false, logLevel: 'silent', server: { port: 0 },
+    plugins: [orionis({ python: process.execPath, input })], optimizeDeps: { noDiscovery: true },
+  })
+  try {
+    await assert.rejects(server.listen(), /64 KiB/)
+    assert.equal(await readFile(hotFile, 'utf8'), 'current')
+  } finally {
+    await server.close()
+  }
 })
 
 /** Wait up to five seconds for an asynchronous watcher event. */

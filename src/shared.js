@@ -4,18 +4,7 @@ import {
   renameSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import { dirname } from 'node:path'
-
-/** Normalize an asset path and reject absolute paths, traversal and URL delimiters. */
-export function relativePath(value) {
-  if (typeof value !== 'string' || !value || /[?#:\0]/.test(value)) {
-    throw new Error('Expected a relative Orionis asset path')
-  }
-  const path = value.replaceAll('\\', '/').replace(/^\.\//, '')
-  if (path.split('/').some(part => !part || part === '.' || part === '..')) {
-    throw new Error('Expected an asset path inside its configured directory')
-  }
-  return path
-}
+import { checkOutput } from './paths.js'
 
 /** Match the exact marker before refreshing or removing a server's publication. */
 function ownsMarker(path, content, refresh = false) {
@@ -40,12 +29,10 @@ function ownsMarker(path, content, refresh = false) {
   }
 }
 
-/** Publish the framework's JSON marker and refresh it until Vite stops. */
-function publishMarker(path, baseUrl, entries) {
-  const instance = randomUUID()
-  const content = JSON.stringify({ schema: 1, instance, baseUrl, entries }) + '\n'
+/** Publish a complete private file in one rename on its destination filesystem. */
+export function publishFile(path, content) {
   mkdirSync(dirname(path), { recursive: true })
-  const temporary = path + '.' + instance + '.tmp'
+  const temporary = path + '.' + randomUUID() + '.tmp'
   writeFileSync(temporary, content, { flag: 'wx', mode: 0o600 })
   try {
     renameSync(temporary, path)
@@ -53,6 +40,14 @@ function publishMarker(path, baseUrl, entries) {
     unlinkSync(temporary)
     throw error
   }
+  return temporary
+}
+
+/** Publish the framework's JSON marker and refresh it until Vite stops. */
+function publishMarker(path, baseUrl, entries) {
+  const content = JSON.stringify({ schema: 1, instance: randomUUID(), baseUrl, entries }) + '\n'
+  if (Buffer.byteLength(content) > 64 * 1024) throw new Error('Orionis hot file exceeds 64 KiB')
+  const temporary = publishFile(path, content)
   const timer = setInterval(() => ownsMarker(path, content, true), 5_000)
   timer.unref()
   return () => {
@@ -88,14 +83,25 @@ function publishMarker(path, baseUrl, entries) {
  * @param {string[]} entries Browser entry paths relative to the Vite project.
  * @param {(address: import('node:net').AddressInfo) => string | undefined} baseUrlFor
  *   Resolve an approved browser URL or skip automatic discovery.
+ * @param {string} root Absolute Orionis application directory.
  */
-export function registerMarker(http, path, entries, baseUrlFor) {
+export function registerMarker(http, path, entries, baseUrlFor, root) {
+  checkOutput(root, path, true)
   http.once('listening', () => {
     const address = http.address()
     if (!address || typeof address === 'string') return
     const baseUrl = baseUrlFor(address)
     if (!baseUrl) return
-    const release = publishMarker(path, baseUrl, entries)
+    let release
+    try {
+      checkOutput(root, path, true)
+      release = publishMarker(path, baseUrl, entries)
+    } catch (error) {
+      // Vite listens for HTTP errors during startup. Reject listen() instead
+      // of throwing an uncaught exception from the listening event.
+      http.emit('error', error)
+      return
+    }
     const close = () => {
       process.off('exit', close)
       release()

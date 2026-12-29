@@ -10,7 +10,7 @@ const templates: OrionisOptions = {
   refresh: true,
   assets: ['resources/images/**'],
 }
-const native: InertiaOptions = { entry: 'resources/js/app.tsx', appRoot: '..' }
+const native: InertiaOptions = { entry: 'resources/js/app.tsx', appRoot: '..', python: 'python', languagePath: 'resources/lang' }
 
 defineConfig({ plugins: [orionis(templates)] })
 defineConfig({ plugins: [orionis(), inertiaVue()] })

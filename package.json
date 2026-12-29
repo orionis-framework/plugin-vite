@@ -1,8 +1,11 @@
 {
   "name": "@orionis-framework/vite-plugin",
-  "version": "0.4.0",
-  "publishConfig": { "access": "public" },
-  "description": "Connect Vite builds and the development server to an Orionis application.",
+  "version": "1.0.0",
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "description": "Build Jinja and Inertia applications with Orionis, Vite, React, Vue or Svelte.",
+  "keywords": ["orionis", "vite", "vite-plugin", "inertia", "jinja", "react", "vue", "svelte", "i18n"],
+  "homepage": "https://github.com/orionis-framework/plugin-vite#readme",
+  "bugs": { "url": "https://github.com/orionis-framework/plugin-vite/issues" },
   "author": "Raúl Mauricio Uñate Castro",
   "repository": {
     "type": "git",
@@ -22,26 +25,58 @@
     "./inertia-vue": {
       "types": "./src/inertia-vue.d.ts",
       "import": "./src/inertia-vue.js"
+    },
+    "./i18n": {
+      "types": "./src/i18n.d.ts",
+      "import": "./src/i18n.js"
+    },
+    "./i18n/react": {
+      "types": "./src/i18n-adapter.d.ts",
+      "import": "./src/i18n-react.js"
+    },
+    "./i18n/vue": {
+      "types": "./src/i18n-adapter.d.ts",
+      "import": "./src/i18n-vue.js"
+    },
+    "./i18n/svelte": {
+      "types": "./src/i18n-adapter.d.ts",
+      "svelte": "./src/i18n-svelte.js"
     }
   },
-  "files": ["src/*.js", "src/*.d.ts", "LICENSE", "README.md"],
+  "files": ["src/*.js", "src/*.d.ts", "LICENSE", "README.md", "README.es.md", "CHANGELOG.md"],
   "engines": { "node": "^20.19.0 || >=22.12.0" },
-  "peerDependencies": { "@inertiajs/vite": "^3.11.0", "vite": "^8.4.1" },
-  "peerDependenciesMeta": { "@inertiajs/vite": { "optional": true } },
+  "peerDependencies": {
+    "@inertiajs/react": "^3.12.0",
+    "@inertiajs/svelte": "^3.12.0",
+    "@inertiajs/vite": "^3.11.0",
+    "@inertiajs/vue3": "^3.12.0",
+    "vite": "^8.4.1"
+  },
+  "peerDependenciesMeta": {
+    "@inertiajs/react": { "optional": true },
+    "@inertiajs/svelte": { "optional": true },
+    "@inertiajs/vite": { "optional": true },
+    "@inertiajs/vue3": { "optional": true }
+  },
   "dependencies": { "picomatch": "^4.0.7", "tinyglobby": "0.2.17" },
   "devDependencies": {
     "@inertiajs/react": "3.12.0",
     "@inertiajs/svelte": "3.12.0",
     "@inertiajs/vite": "3.12.0",
     "@inertiajs/vue3": "3.12.0",
-    "@sveltejs/vite-plugin-svelte": "7.3.3",
-    "@vitejs/plugin-react": "6.3.1",
-    "@vitejs/plugin-vue": "6.1.0",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitejs/plugin-vue": "6.1.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "svelte": "5.62.0",
-    "vite": "8.4.1",
-    "vue": "3.5.46"
+    "svelte": "5.63.1",
+    "vite": "8.4.6",
+    "vue": "3.5.48"
   },
-  "scripts": { "test": "node --test \"tests/*.test.js\"" }
+  "scripts": {
+    "test": "node --test",
+    "test:integration": "node --test tests/integration/framework.js",
+    "test:package": "node tests/package.mjs",
+    "check:release": "npm test && npm run test:integration && npm run test:package"
+  }
 }

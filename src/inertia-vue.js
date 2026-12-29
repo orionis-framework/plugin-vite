@@ -1,13 +1,21 @@
 import inertia from '@inertiajs/vite'
-import { resolve } from 'node:path'
+import { readdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { normalizePath } from 'vite'
 
 const publicId = 'virtual:orionis-inertia-vue'
-const bootstrap = [
-  "import { createInertiaApp } from '@inertiajs/vue3'",
-  "const appName = import.meta.env.VITE_APP_NAME || 'Orionis'",
-  'createInertiaApp({ title: title => title ? title + " · " + appName : appName })',
-].join('\n')
+
+/** Avoid duplicate page chunks from overlapping Inertia globs on case-insensitive disks. */
+function bootstrap(directory) {
+  const folders = readdirSync(directory, { withFileTypes: true })
+    .filter(item => item.isDirectory() && (item.name === 'Pages' || item.name === 'pages'))
+  const pages = folders.length === 1 ? `pages: './${folders[0].name}', ` : ''
+  return [
+    "import { createInertiaApp } from '@inertiajs/vue3'",
+    "const appName = import.meta.env.VITE_APP_NAME || 'Orionis'",
+    `createInertiaApp({ ${pages}title: title => title ? title + " · " + appName : appName })`,
+  ].join('\n')
+}
 
 /** Resolve the Vue bootstrap relative to the application's JavaScript directory. */
 export default function inertiaVue() {
@@ -29,7 +37,7 @@ export default function inertiaVue() {
         if (id === publicId) return bootstrapId
       },
       load(id) {
-        if (id === bootstrapId) return bootstrap
+        if (id === bootstrapId) return bootstrap(dirname(bootstrapId))
       },
     },
     inertia({ ssr: false }),

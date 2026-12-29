@@ -120,6 +120,7 @@ test('the dev server serves the client bootstrap from the application and leaves
     assert.equal(bootstrap.status, 200)
     const code = await bootstrap.text()
     assert.ok(code.includes('/resources/js/Pages/Admin/Users.vue'), code.slice(0, 600))
+    assert.ok(!code.includes('/resources/js/pages/Admin/Users.vue'))
     assert.ok(code.includes('Orionis'))
     assert.equal((await fetch(origin + '/__inertia_ssr', { method: 'POST' })).status, 404)
   } finally {

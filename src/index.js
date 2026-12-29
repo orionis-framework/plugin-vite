@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { existsSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { promisify } from 'node:util'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import picomatch from 'picomatch'
 import { emitAssets, serveAssets } from './assets.js'
-import { registerMarker, relativePath } from './shared.js'
+import { checkOutput, containsPath, publicAssetPath, reactorPaths, relativePath } from './paths.js'
+import { pageRefresh } from './refresh.js'
+import { registerMarker } from './shared.js'
 
-const execute = promisify(execFile)
 const defaultEntry = 'resources/js/app.js'
 
 const defaultRefresh = [
@@ -49,61 +46,6 @@ function addSourceAlias(config, root) {
   }
 }
 
-/** Prefer the project interpreter, then the active environment and the system Python. */
-function pythonExecutable(root) {
-  const binary = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'
-  const environments = [join(root, '.venv'), process.env.VIRTUAL_ENV].filter(Boolean)
-  for (const environment of environments) {
-    const executable = join(environment, binary)
-    if (existsSync(executable)) return executable
-  }
-  return process.platform === 'win32' ? 'python' : 'python3'
-}
-
-/** Query Reactor for the public disk and validate its build and marker paths. */
-async function reactorPaths(root, python) {
-  const { stdout } = await execute(python ?? pythonExecutable(root), [
-    join(root, 'reactor'), 'vite:paths', '--json',
-  ], { cwd: root, windowsHide: true, timeout: 30_000 })
-  let paths
-  try {
-    paths = JSON.parse(stdout.trim())
-  } catch (cause) {
-    throw new Error('Expected JSON from reactor vite:paths --json', { cause })
-  }
-  for (const field of ['root', 'publicPath', 'hotFile']) {
-    if (typeof paths?.[field] !== 'string' || !isAbsolute(paths[field])) {
-      throw new Error('Expected an absolute ' + field + ' from reactor vite:paths')
-    }
-  }
-  const publicUrl = paths.publicUrl
-  if (typeof publicUrl !== 'string' || !/^(?:\/(?!\/)|https?:\/\/)/i.test(publicUrl) || /[?#\\]/.test(publicUrl)) {
-    throw new Error('Expected a root-relative or HTTP(S) publicUrl from reactor vite:paths')
-  }
-  return {
-    ...paths,
-    buildDirectory: relativePath(paths.buildDirectory ?? 'build'),
-    manifestFilename: relativePath(paths.manifestFilename ?? '.vite/manifest.json'),
-  }
-}
-
-/** Check whether a path is the directory itself or one of its descendants. */
-function containsPath(directory, file) {
-  const path = relative(directory, file)
-  return path === '' || (path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path))
-}
-
-/** Identify a file revision to coalesce duplicate watcher events. */
-function fileVersion(file) {
-  try {
-    const stats = statSync(file, { bigint: true, throwIfNoEntry: false })
-    return stats ? [stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(':') : 'missing'
-  } catch {
-    // Treat each unreadable revision as new so that a locked file still triggers a reload.
-    return randomUUID()
-  }
-}
-
 /** Join the public URL and build directory with one slash, preserving the scheme. */
 function buildBase({ publicUrl, buildDirectory }) {
   let end = publicUrl.length
@@ -111,23 +53,25 @@ function buildBase({ publicUrl, buildDirectory }) {
   return publicUrl.slice(0, end) + '/' + buildDirectory + '/'
 }
 
-/** Resolve the HTTP origin from the configured override or listening address. */
+/** Resolve the HTTP origin from the actual listening address. */
 function browserOrigin(server, address) {
-  const override = server.config.server.origin
-  if (override) {
-    const url = new URL(override)
-    if (!['https:', 'http:'].includes(url.protocol) || ['0.0.0.0', '[::]'].includes(url.hostname)
-      || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-      throw new Error('server.origin must be an HTTP(S) browser origin')
-    }
-    return url.origin
-  }
   let hostname = address.address
   if (hostname === '0.0.0.0') hostname = '127.0.0.1'
   if (hostname === '::') hostname = '::1'
   if (hostname.includes(':')) hostname = '[' + hostname + ']'
   const scheme = server.config.server.https ? 'https' : 'http'
   return scheme + '://' + hostname + ':' + address.port
+}
+
+/** Validate the proxy origin before starting a listener or publishing a marker. */
+function proxyOrigin(value) {
+  if (value === undefined) return
+  const url = URL.canParse(value) ? new URL(value) : undefined
+  if (!url || !/^https?:\/\/[^\s/?#@\\]+\/?$/i.test(value) ||
+      ['0.0.0.0', '[::]'].includes(url.hostname) || url.port === '0') {
+    throw new Error('server.origin must be an HTTP(S) browser origin')
+  }
+  return url.origin
 }
 
 /**
@@ -144,10 +88,9 @@ export default function orionis(options = {}) {
   const matchRefresh = refreshMatcher(options.refresh)
   const ssrEntry = options.ssr === undefined ? undefined : relativePath(options.ssr)
   let paths
-  let refreshTimer
-  const pendingFiles = new Set()
-  let previousVersions = new Map()
+  const refresh = pageRefresh()
   let clientBuild
+  let outDir
 
   return {
     name: 'orionis',
@@ -160,23 +103,7 @@ export default function orionis(options = {}) {
       if (!matchRefresh || this.environment.name !== 'client') return
       const path = relative(paths.root, file).split(sep).join('/')
       if (!matchRefresh(path)) return
-      // Editors and Windows watchers can report both create and update for one save.
-      // Vite's HTML notification targets the template URL. Orionis needs a route reload.
-      pendingFiles.add(file)
-      clearTimeout(refreshTimer)
-      refreshTimer = setTimeout(() => {
-        const versions = new Map()
-        let changed = false
-        for (const source of pendingFiles) {
-          const version = fileVersion(source)
-          if (previousVersions.get(source) !== version) changed = true
-          versions.set(source, version)
-        }
-        pendingFiles.clear()
-        previousVersions = versions
-        if (changed) this.environment.hot.send({ type: 'full-reload', path: '*' })
-      }, 50)
-      refreshTimer.unref()
+      refresh.schedule(file, this.environment.hot)
       return []
     },
     async config(config, { command }) {
@@ -186,10 +113,12 @@ export default function orionis(options = {}) {
       clientBuild = command === 'build' && !ssrBuild
       const sources = entries.map(entry => entry.includes('/') ? dirname(entry) : entry)
       const allow = [...new Set([...sources, 'resources/js', 'resources/css', 'node_modules'].map(dir => resolve(paths.root, dir)))]
-      const outDir = ssrBuild ? join(paths.root, 'bootstrap/ssr') : join(paths.publicPath, paths.buildDirectory)
+      outDir = ssrBuild ? join(paths.root, 'bootstrap/ssr') : join(paths.publicPath, paths.buildDirectory)
       if (ssrBuild && (containsPath(paths.publicPath, outDir) || containsPath(outDir, paths.publicPath))) {
         throw new Error('The private bootstrap/ssr directory must be separate from the Orionis public disk')
       }
+      if (command === 'build') checkOutput(paths.root, outDir)
+      if (clientBuild) checkOutput(paths.root, join(outDir, paths.manifestFilename), true)
       // Vite gives an explicit --ssr <entry> precedence over its configured client input.
       const ssr = typeof config.build?.ssr === 'string' ? config.build.ssr : ssrEntry ?? true
       return {
@@ -202,16 +131,36 @@ export default function orionis(options = {}) {
         build: { outDir, manifest: ssrBuild ? false : paths.manifestFilename, ...(ssrBuild && { ssr }) },
       }
     },
+    generateBundle: {
+      order: 'post',
+      handler(options, bundle) {
+        if (!options.dir || relative(outDir, options.dir)) throw new Error('Unexpected Orionis output directory')
+        for (const [name, output] of Object.entries(bundle)) {
+          const manifest = clientBuild && name === paths.manifestFilename
+          const path = clientBuild && !manifest ? publicAssetPath(name) : relativePath(name)
+          checkOutput(paths.root, join(outDir, path), true)
+          if (manifest && Buffer.byteLength(output.source) > 8 * 1024 * 1024) {
+            throw new Error('Orionis manifest exceeds 8 MiB')
+          }
+        }
+      },
+    },
     configureServer(server) {
+      const originOverride = proxyOrigin(server.config.server.origin)
+      const base = server.config.base
+      if (base !== '/' && (!base.startsWith('/') || !base.endsWith('/') || /\s/.test(base)
+        || relativePath(base.slice(1, -1)) !== base.slice(1, -1))) {
+        throw new Error('Expected a root-relative Orionis development base')
+      }
       if (options.assets) serveAssets(server, options.assets)
       const http = server.httpServer
       if (!http) throw new Error('The Orionis hot file requires a listening Vite HTTP server')
-      http.once('close', () => clearTimeout(refreshTimer))
+      http.once('close', refresh.dispose)
       registerMarker(http, paths.hotFile, entries, address => {
-        const origin = browserOrigin(server, address)
+        const origin = originOverride ?? browserOrigin(server, address)
         server.config.server.origin ??= origin
-        return new URL(server.config.base, origin).href
-      })
+        return origin + base
+      }, paths.root)
     },
   }
 }

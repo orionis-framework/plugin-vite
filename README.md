@@ -1,23 +1,36 @@
-# @orionis-framework/vite-plugin
+# Orionis Vite Plugin
 
-This ES module package integrates Vite with Orionis 1.19 and later. Orionis
+[Español](README.es.md) · [Changelog](CHANGELOG.md) · [GitHub Actions](https://github.com/orionis-framework/plugin-vite/actions/workflows/test.yml)
+
+**1.0.0** · `@orionis-framework/vite-plugin` · Tested with [Orionis Framework 1.24.0](https://github.com/orionis-framework/framework/tree/v1.24.0) and Vite 8.4.1 and 8.4.6.
+
+This ES module package integrates Vite with Orionis. Orionis
 provides the Jinja helpers and native Inertia runtime. Choose the export
 that matches the application and register it in the Vite configuration.
 
 | Export | Purpose | Server requirement |
 | --- | --- | --- |
-| `@orionis-framework/vite-plugin/inertia` | Build a Vue, React or Svelte browser client and optional server renderer. | Orionis 1.19 with native Inertia routes |
-| `@orionis-framework/vite-plugin` | Build assets for server-rendered Jinja templates. | Orionis 1.19 with Jinja views |
+| `@orionis-framework/vite-plugin/inertia` | Build a Vue, React or Svelte browser client and optional server renderer. | Orionis with native Inertia routes and private client manifest support |
+| `@orionis-framework/vite-plugin` | Build assets for server-rendered Jinja templates. | Orionis with Jinja views and the `vite:paths` command |
 | `@orionis-framework/vite-plugin/inertia-vue` | Add a Vue-only bootstrap to the default export for client-side rendering. | An application that serves Inertia pages through a Jinja template |
+| `@orionis-framework/vite-plugin/i18n` | Create a translator from a catalog getter. | Public Inertia translation groups or equivalent page data |
+| `@orionis-framework/vite-plugin/i18n/{react,vue,svelte}` | Read translations from the active page. | The corresponding Inertia adapter and a public catalog |
 
 The package declares Node.js `^20.19.0 || >=22.12.0` and Vite `^8.4.1`.
 The native starter requires Node.js 22.12 or later. Both Inertia exports
 require the optional peer dependency `@inertiajs/vite` (`^3.11.0`).
 
-Install the plugin and Vite from the project's frontend directory.
+Install the plugin and Vite from the project's frontend directory. For a release
+archive, verify the download against `SHA256SUMS.txt` and install the local file.
 
 ```sh
-npm install --save-dev vite@^8.4.1 @orionis-framework/vite-plugin
+npm install --save-dev vite@^8.4.1 ./orionis-framework-vite-plugin-1.0.0.tgz
+```
+
+Once the version is available in the npm registry, install it by name.
+
+```sh
+npm install --save-dev vite@^8.4.1 @orionis-framework/vite-plugin@1.0.0
 ```
 
 Each integration writes a private `storage/framework/vite.hot` file by default.
@@ -66,6 +79,8 @@ defines its pages and layouts.
 | --- | --- | --- |
 | `entry` | `resources/js/app.ts` | Relative path to the client entry. Set `INERTIA_ENTRY` in Orionis to match this path. |
 | `appRoot` | `.` | Path from the Vite root to the Orionis root. The Orionis root must be the Vite root or an ancestor. |
+| `languagePath` | `resources/lang` | Watch grouped JSON catalogs relative to the Orionis root during development. Set `false` to disable catalog reloads. |
+| `python` | Automatic | Select the interpreter that runs Reactor. The default lookup checks the application's virtual environment, the active environment and the system interpreter in that order. |
 
 For a Vite project in `frontend/`, set `INERTIA_CLIENT_PATH=frontend` in Orionis
 and pass `appRoot: '..'` to `orionis`. Run npm commands in `frontend/` and
@@ -73,22 +88,85 @@ Orionis commands in the application root. The plugin writes browser assets
 and the development marker under the application root. The server renderer
 stays under the Vite root so Node.js can resolve its dependencies.
 
+### Translate native Inertia pages
+
+Enable public Inertia translation groups in Orionis. The following settings
+expose only the `ui` group.
+
+```dotenv
+INERTIA_TRANSLATIONS=True
+INERTIA_TRANSLATION_GROUPS=list:["ui"]
+APP_LOCALE=es
+APP_FALLBACK_LOCALE=en
+```
+
+Place this JSON in `resources/lang/es/ui.json`. Use the same keys in
+`resources/lang/en/ui.json` for the fallback messages.
+
+```json
+{
+  "greeting": "Hola, :name",
+  "files": "{0} Sin archivos|{1} Un archivo|[2,*] :count archivos"
+}
+```
+
+Import `useTranslations` from the adapter matching the application.
+Call it inside a React component, Vue setup function or Svelte component
+script. Only the selected Inertia adapter is required.
+
+```tsx
+import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
+
+export function Summary({ name, count }: { name: string, count: number }) {
+  const { __, choice } = useTranslations()
+  return <p>{__('ui.greeting', { name })} · {choice('ui.files', count)}</p>
+}
+```
+
+Use `@orionis-framework/vite-plugin/i18n/vue` with `<script setup>` or
+`@orionis-framework/vite-plugin/i18n/svelte` with Svelte 5. Read translations
+during rendering, in a Vue `computed` or in a Svelte `$derived` expression
+so navigation updates the displayed language.
+
+- `__` and `trans` resolve the same key. Missing keys return the key or the
+  optional fallback in `__('ui.title', {}, 'Title')`. Interpolation supports
+  `:name`, `:Name` and `:NAME`. Names match complete Unicode tokens, so
+  `:name_full` stays intact when only `name` is supplied. Render the result as text.
+- `choice` handles explicit quantities and inclusive ranges before selecting
+  a singular or plural form. The count is available as `:count`.
+- `locale()` reads the active locale. `locales()` lists locales with a public
+  catalog. Without page data these functions return `''` and `[]`.
+- For custom adapters, `createTranslator(() => page.props.i18n)` from
+  `@orionis-framework/vite-plugin/i18n` provides the same functions. Keep the
+  getter bound to the current page for both browser navigation and SSR.
+
+Orionis supplies the resolved catalog through `props.i18n` on initial,
+subsequent and partial visits. Every message in an enabled group is public.
+Keep credentials, mail templates and internal messages out of these groups.
+Avoid importing server catalogs into the browser bundle. The development
+server reloads the page after saving a grouped JSON file so Orionis can
+resolve the active and fallback translations again. For a custom language
+directory, set `languagePath` to match the application-relative path.
+
 ### Start the development server
 
 In a trusted starter project with page routes, `APP_ENV=development` and
 `APP_DEBUG=True`, run `uv run orionis serve`. With automatic builds enabled,
 Orionis can prepare the browser assets before it starts HTTP workers.
-This requires the standard manifest path, a `build` script equal to
+This requires the private manifest at `storage/inertia/client/manifest.json`,
+a `build` script equal to
 `vite build`, and direct dependencies on `vite`, `@inertiajs/vite` and
 `@orionis-framework/vite-plugin`. The npm lockfile must include integrity
 metadata for each of these packages and resolve them without local links.
 For custom build scripts or other package managers, set
 `INERTIA_AUTO_BUILD=False` and prepare the assets before starting Orionis.
 
-For hot module replacement (HMR), run `npm run dev` in a second terminal
-after installing the client dependencies. The plugin uses an HTTP listener on
+For hot module replacement (HMR), run `uv run orionis serve --hot`.
+To manage Vite separately, run `npm run dev` in a second terminal after
+installing the client dependencies. The plugin uses an HTTP listener on
 `127.0.0.1` and writes its origin to `storage/framework/vite.hot`. Orionis
-checks `/@vite/client` before using that origin. Closing Vite removes its own
+checks `/@vite/client` before using that origin. Keep the native development
+base at `/` so the probe and module requests reach Vite. Closing Vite removes its own
 marker. Restart Orionis after switching modes if reload is disabled.
 
 Set these variables in the Vite process environment before startup.
@@ -99,8 +177,9 @@ Set these variables in the Vite process environment before startup.
 | `BACKEND_ORIGIN` | `http://127.0.0.1:8000` | Allow the Orionis origin to request development modules through CORS. |
 | `SSR_PORT` | `13714` | Set the private renderer port when building the SSR bundle. |
 
-Explicit `server.port` and `server.cors` settings take precedence. Only an
-HTTP listener bound to `127.0.0.1` publishes the native marker. For a local
+Explicit `server.port`, `server.origin` and `server.cors` settings take precedence.
+The plugin uses Vite's local HTTP origin for images and other imported assets.
+Only an HTTP listener bound to `127.0.0.1` publishes the native marker. For a local
 HTTPS server, set an explicit loopback `INERTIA_DEV_ORIGIN` with its port in
 Orionis. Clear that setting in production. Keep credentials out of `VITE_*`
 variables. Vite evaluates project configuration and plugins with access to
@@ -114,13 +193,23 @@ selects `resources/js/app.tsx` in place of `resources/js/app.ts`.
 | Script | Vue and Svelte command | Output |
 | --- | --- | --- |
 | `npm run dev` | `vite` | Local modules and HMR |
-| `npm run build` | `vite build` | Browser files in `public/build/assets/` and the manifest in `public/build/.vite/manifest.json` |
+| `npm run build` | `vite build` | Browser files in `storage/app/public/build/assets/` by default and a private manifest in `storage/inertia/client/manifest.json` |
 | `npm run build:ssr` | `vite build --ssr resources/js/app.ts` | Private renderer in `storage/inertia/ssr/server.mjs` |
 
-Install the locked dependencies and build the browser assets before deployment.
-The native build runs without Python or Reactor. Serve `/build/assets/` from
-`public/build/assets/` through the production web server. Keep the manifest
-readable by Orionis and restrict public access to the browser files.
+Install the locked dependencies before building. When the application root
+contains `reactor`, the plugin runs `reactor vite:paths --json` with Python
+to resolve the public disk and build directory. Invalid or unavailable
+configuration stops the build. A frontend-only checkout without `reactor`
+uses the standard `storage/app/public/build/` layout. The public disk must
+stay inside the application and separate from private storage.
+
+Keep the native production base at `/build/` even if the disk directory is
+customized. Serve `/build/assets/` from the `assets/` directory of that build. Deploy the
+matching `storage/inertia/client/manifest.json` with the application and
+make it readable only by the application. The plugin publishes the manifest
+by atomic rename after writing the browser assets. It preserves existing
+files so a deployment can retire old hashed assets after clients migrate.
+Keep the entire `storage/inertia/` tree outside the web server's public roots.
 
 For optional server-side rendering (SSR), build the renderer from the same
 dependency tree and deploy its runtime dependencies. Set `INERTIA_SSR_URL`
@@ -192,6 +281,12 @@ authorize the same origin with `ORIONIS_VITE_DEV_ORIGIN` in Orionis.
 Restrict `server.cors.origin` to the application origin. Leave
 `ORIONIS_VITE_DEV_ORIGIN` unset in production.
 
+Use relative paths with unambiguous segments. Orionis rejects traversal,
+URL delimiters, percent escapes, control characters and segments ending in
+a space or a dot. Keep outputs free of links. A hot marker can contain up to
+64 KiB and expires after 20 seconds without a heartbeat. Orionis accepts
+manifests up to 8 MiB.
+
 The `@` alias resolves to `resources/js`. Existing aliases in `resolve.alias`
 take precedence. The development server allows entry directories,
 `resources/js`, `resources/css` and dependencies. Extend `server.fs.allow`
@@ -250,7 +345,13 @@ suffix, with `Orionis` as the default.
 
 ## Migrate an existing application
 
-Upgrade the application to Orionis 1.19 before removing the old
+For an Inertia starter that pins a local 0.4.0 tarball, replace the frontend
+dependency using one of the installation commands above. Keep the archive in
+the project if the lockfile references it. Commit the updated `package.json`
+and `package-lock.json` together. Check `INERTIA_ENTRY`, run `npm run build`
+and rebuild the SSR bundle if enabled.
+
+For older Jinja projects, upgrade the application to Orionis 1.24.0 before removing the old
 `orionis-vite` Python dependency and its explicit `ViteServiceProvider`
 registration. Replace imports of configuration classes from `orionis_vite`
 with their equivalents from `orionis.vite`. Existing Jinja calls to
@@ -263,8 +364,7 @@ Run the following commands from this package's source directory.
 
 ```sh
 npm ci --ignore-scripts
-npm test
-npm pack --ignore-scripts
+npm run check:release
 ```
 
 `npm test` builds browser clients and private SSR bundles for Vue, React and
@@ -272,10 +372,26 @@ Svelte with their official Vite plugins and Inertia adapters. These packages
 are development dependencies of the test suite. Applications install only
 the dependencies required by their chosen client.
 
-The CI workflow runs the suite on Ubuntu and Windows with Node.js 22 and 24.
-It installs the generated archive in an isolated project, verifies the default
-export without Inertia, then checks the Inertia exports and TypeScript
-declarations.
+`npm run test:integration` exercises Reactor, Jinja, Inertia and translation
+catalogs with real Orionis processes. It defaults to the checkout and Python
+environment at `../framework` and `../framework/.venv`. To test the PyPI wheel,
+set `ORIONIS_PYTHON` to the absolute path of a Python 3.14 interpreter with
+`orionis==1.24.0` installed. Set `ORIONIS_FRAMEWORK_PATH` to force a specific
+checkout. The suite checks `ORIONIS_FRAMEWORK_VERSION` (default `1.24.0`).
+
+`npm run test:package` packs a real archive, checks its integrity and file
+list, and installs it into an isolated consumer. It verifies the default export
+without Inertia, then tests the Inertia exports and TypeScript declarations
+under NodeNext and Bundler resolution. Use `npm run test:package -- dist`
+to retain the verified archive and SHA-256 checksum.
+
+GitHub Actions only validates the package. Publication is manual. Publish the
+same verified archive with an authorized npm account and confirm its registry
+version before publishing the GitHub release.
+
+```sh
+npm publish ./dist/orionis-framework-vite-plugin-1.0.0.tgz --access public
+```
 
 ## License
 

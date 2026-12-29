@@ -3,6 +3,7 @@ import { basename, isAbsolute, relative, resolve } from 'node:path'
 import picomatch from 'picomatch'
 import { glob } from 'tinyglobby'
 import { normalizePath } from 'vite'
+import { checkOutput, publicAssetPath } from './paths.js'
 
 /** Normalize include and exclude patterns relative to the project directory. */
 function assetPatterns(input) {
@@ -28,7 +29,11 @@ async function assetFiles(input, root) {
     cwd: root, onlyFiles: true, expandDirectories: false, followSymbolicLinks: false,
     ignore: ['**/node_modules/**', '**/.git/**'],
   })
-  return files.sort().map(file => normalizePath(resolve(root, file)))
+  return files.sort().map(file => {
+    const source = resolve(root, publicAssetPath(normalizePath(file)))
+    checkOutput(root, source, true)
+    return normalizePath(source)
+  })
 }
 
 /** Emit template assets under their project-relative manifest keys. */
