@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "description": "Build Jinja and Inertia applications with Orionis, Vite, React, Vue or Svelte.",
-  "keywords": ["orionis", "vite", "vite-plugin", "inertia", "jinja", "react", "vue", "svelte", "i18n"],
+  "keywords": ["orionis", "vite", "vite-plugin", "inertia", "jinja", "react", "vue", "svelte", "i18n", "typescript"],
   "homepage": "https://github.com/orionis-framework/plugin-vite#readme",
   "bugs": { "url": "https://github.com/orionis-framework/plugin-vite/issues" },
   "author": "Raúl Mauricio Uñate Castro",
@@ -13,6 +13,7 @@
   },
   "license": "MIT",
   "type": "module",
+  "types": "./src/index.d.ts",
   "exports": {
     ".": {
       "types": "./src/index.d.ts",

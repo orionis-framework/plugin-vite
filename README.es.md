@@ -1,12 +1,69 @@
-# Orionis Vite Plugin
+<p align="center">
+  <a href="https://orionis-framework.com/">
+    <img src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/orionis.jpg" width="100%" alt="Orionis Framework — Cosmo intenta alcanzar una estrella fugaz" />
+  </a>
+</p>
 
-[English](README.md) · [Historial de cambios](CHANGELOG.md) · [GitHub Actions](https://github.com/orionis-framework/plugin-vite/actions/workflows/test.yml)
+<p align="center">
+  <strong>Orionis Vite Plugin</strong><br />
+  Compila los recursos de tus plantillas Jinja y aplicaciones Inertia con React, Vue o Svelte.
+</p>
 
-**1.0.0** · `@orionis-framework/vite-plugin` · Probado con [Orionis Framework 1.24.0](https://github.com/orionis-framework/framework/tree/v1.24.0) y Vite 8.4.1 y 8.4.6.
+<p align="center">
+  <a href="#instalación"><strong>Instalación</strong></a> &nbsp;&nbsp;
+  <a href="#typescript"><strong>TypeScript</strong></a> &nbsp;&nbsp;
+  <a href="#inertia-nativo"><strong>Inertia</strong></a> &nbsp;&nbsp;
+  <a href="#plantillas-jinja"><strong>Jinja</strong></a> &nbsp;&nbsp;
+  <a href="https://docs.orionis-framework.com/es/views/vite/"><strong>Documentación</strong></a> &nbsp;&nbsp;
+  <a href="https://github.com/orionis-framework/plugin-vite/blob/master/README.md"><strong>In English</strong></a> &nbsp;&nbsp;
+  <a href="https://github.com/orionis-framework/framework"><strong>Framework</strong></a>
+</p>
 
-Elige la integración según quién construya la página. Orionis se encarga de las
-funciones de Jinja y del protocolo de Inertia. Vite sirve los módulos durante
-el desarrollo y compila los recursos para producción.
+<p align="center">
+  <a href="https://github.com/orionis-framework/plugin-vite/releases"><img src="https://img.shields.io/github/package-json/v/orionis-framework/plugin-vite?label=Plugin&amp;style=flat-square&amp;labelColor=152746&amp;color=007b91" alt="Versión del plugin" /></a>
+  <a href="#typescript"><img src="https://img.shields.io/badge/TypeScript-TS%20%2F%20TSX-26659a?style=flat-square&amp;labelColor=152746&amp;logo=typescript&amp;logoColor=white" alt="Tipos de TypeScript incluidos" /></a>
+  <a href="https://github.com/orionis-framework/plugin-vite/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/orionis-framework/plugin-vite/test.yml?branch=master&amp;label=Pruebas&amp;style=flat-square&amp;labelColor=152746" alt="Pruebas en master" /></a>
+  <a href="https://github.com/orionis-framework/plugin-vite/blob/master/LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-ffce54?style=flat-square&amp;labelColor=152746" alt="Licencia MIT" /></a>
+</p>
+
+## Instalación
+
+Instala el plugin y Vite desde npm en la carpeta que contiene el `package.json` de tu frontend.
+
+```sh
+npm install --save-dev vite@^8.4.1 @orionis-framework/vite-plugin@1.0.0
+npm ls @orionis-framework/vite-plugin
+```
+
+El plugin utiliza módulos ES y admite Node.js `^20.19.0 || >=22.12.0`. La plantilla de Inertia nativo requiere Node.js 22.12 o posterior. Las pruebas cubren [Orionis Framework 1.24.0](https://github.com/orionis-framework/framework/tree/v1.24.0) con Vite 8.4.1 y 8.4.6.
+
+[Vite con Jinja](https://docs.orionis-framework.com/es/views/vite/) · [Inertia nativo](https://docs.orionis-framework.com/es/inertia/)
+
+## TypeScript
+
+El paquete incluye tipos para todas sus exportaciones públicas. Usa las mismas importaciones en JavaScript y en archivos `.ts` y `.tsx`. TypeScript puede resolverlas con `Bundler` o `NodeNext`.
+
+Para una página Jinja, crea `resources/js/app.ts` y configura `vite.config.ts` en la raíz de la aplicación Orionis. Con `satisfies`, TypeScript detecta opciones incorrectas y `as const` conserva la lista de entradas como solo lectura.
+
+```ts
+import { defineConfig } from 'vite'
+import orionis, { type OrionisOptions } from '@orionis-framework/vite-plugin'
+
+const options = {
+  input: ['resources/js/app.ts'],
+  refresh: true,
+} as const satisfies OrionisOptions
+
+export default defineConfig({ plugins: [orionis(options)] })
+```
+
+Usa la misma entrada con `{{ vite('resources/js/app.ts') }}` en tu plantilla. Ejecuta `npx vite` en desarrollo y `npx vite build` para producción. Comprueba los tipos por separado con `tsc --noEmit` en tu proyecto TypeScript.
+
+Para usar React con Jinja, instala `react` y `react-dom`, añade `@vitejs/plugin-react` a las dependencias de desarrollo e incluye `react()` junto a `orionis(options)`. Configura `input` con `resources/js/app.tsx` y coloca `{{ vite.react_refresh() }}` antes de `{{ vite('resources/js/app.tsx') }}` en la plantilla.
+
+Para [Inertia nativo](#inertia-nativo), usa la exportación `/inertia` y el tipo `InertiaOptions`. El [componente React](#traducir-páginas-de-inertia) muestra cómo comprobar las claves de traducción en TSX.
+
+## Elegir una integración
 
 | Importación | Cuándo usarla |
 | --- | --- |
@@ -15,25 +72,6 @@ el desarrollo y compila los recursos para producción.
 | `@orionis-framework/vite-plugin/inertia-vue` | Una plantilla Jinja entrega los datos de Inertia y Vue renderiza la página en el navegador. Se añade al plugin principal. |
 | `@orionis-framework/vite-plugin/i18n` | El cliente obtiene el catálogo de traducciones de la página mediante una función propia. |
 | `@orionis-framework/vite-plugin/i18n/{react,vue,svelte}` | El componente lee las traducciones de la página actual a través de su adaptador de Inertia. |
-
-## Instalación
-
-El paquete usa módulos ES y admite Node.js `^20.19.0 || >=22.12.0` y
-Vite `^8.4.1`. Las plantillas de Inertia requieren Node.js 22.12 o posterior.
-
-Si dispones del archivo de la versión, verifica su suma SHA-256 con
-`SHA256SUMS.txt`. Instálalo desde el directorio del cliente. En este
-ejemplo, el archivo está junto a `package.json`.
-
-```sh
-npm install --save-dev vite@^8.4.1 ./orionis-framework-vite-plugin-1.0.0.tgz
-```
-
-Cuando la versión esté disponible en npm, podrás instalarla por nombre.
-
-```sh
-npm install --save-dev vite@^8.4.1 @orionis-framework/vite-plugin@1.0.0
-```
 
 Usa un solo modo de integración por proyecto de Vite. En desarrollo, el
 plugin guarda por defecto un archivo privado en `storage/framework/vite.hot`.
@@ -123,11 +161,15 @@ a la función dentro del componente.
 ```tsx
 import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
 
+type MessageKey = 'ui.greeting' | 'ui.files'
+
 export function Summary({ name, count }: { name: string, count: number }) {
-  const { __, choice } = useTranslations()
+  const { __, choice } = useTranslations<MessageKey>()
   return <p>{__('ui.greeting', { name })} · {choice('ui.files', count)}</p>
 }
 ```
+
+TypeScript comprueba las claves de `trans`, `__` y `choice` según `MessageKey`. Por ejemplo, detecta `ui.greetng` antes del renderizado. El mismo parámetro de tipo funciona con `createTranslator<MessageKey>(() => page.props.i18n)` y los adaptadores de Vue y Svelte. Omítelo para catálogos dinámicos.
 
 En Vue, importa `useTranslations` desde
 `@orionis-framework/vite-plugin/i18n/vue` en `<script setup>`. En Svelte 5,
@@ -136,7 +178,7 @@ componente. Traduce durante el renderizado, en un `computed` de Vue o en
 una expresión `$derived` de Svelte para actualizar los textos al navegar.
 
 - `__` y `trans` son equivalentes. Si falta una clave, devuelven la clave
-  o el texto opcional de respaldo, como en `__('ui.title', {}, 'Título')`.
+  o el texto opcional de respaldo, como en `__('ui.greeting', { name }, 'Hola')`.
 - Los marcadores `:name`, `:Name` y `:NAME` respetan la capitalización.
   El plugin reconoce nombres completos con letras, números y guiones bajos.
   Si solo pasas `name`, el marcador `:name_full` queda intacto. El plugin
@@ -370,6 +412,8 @@ Importa el módulo virtual en `resources/js/app.js`.
 import 'virtual:orionis-inertia-vue'
 ```
 
+Si el navegador y la configuración de Vite usan proyectos TypeScript distintos, añade `import type {} from '@orionis-framework/vite-plugin/inertia-vue'` al archivo `vite-env.d.ts` del navegador para que reconozca el módulo virtual.
+
 Esta integración llama a `createInertiaApp` y registra el plugin oficial
 de Inertia con SSR desactivado. Las páginas se cargan bajo demanda desde
 `resources/js/Pages/` o `resources/js/pages/`. Elige una sola carpeta y
@@ -379,17 +423,7 @@ lleva como sufijo el valor de `VITE_APP_NAME` o, por defecto, `Orionis`.
 
 ## Actualizar una aplicación existente
 
-Si la plantilla usa `file:vendor/npm/orionis-framework-vite-plugin-0.4.0.tgz`,
-sustituye esa dependencia en el directorio del cliente. Cuando la versión
-1.0.0 esté en npm, usa `npm install --save-dev --save-exact @orionis-framework/vite-plugin@1.0.0`.
-Si distribuyes el archivo con la plantilla, coloca la versión verificada en
-`vendor/npm/` y usa `npm install --save-dev ./vendor/npm/orionis-framework-vite-plugin-1.0.0.tgz`.
-
-Conserva juntos `package.json` y `package-lock.json` actualizados. Si usas
-el archivo local, inclúyelo también en el proyecto. Comprueba `INERTIA_ENTRY`,
-instala con `npm ci --ignore-scripts` y ejecuta `npm run build`. Si usas SSR,
-ejecuta también `npm run build:ssr`. Retira el archivo anterior una vez
-que hayas comprobado que el proyecto ya no lo referencia.
+Si la plantilla de Inertia usa la versión 0.4.0, ejecuta el [comando de instalación de npm](#instalación) en la carpeta del frontend. Guarda `package.json` y `package-lock.json` en el mismo commit. Comprueba `INERTIA_ENTRY` y ejecuta `npm run build`. Si usas SSR, ejecuta también `npm run build:ssr`.
 
 Para migrar desde el paquete de Python `orionis-vite`, actualiza primero
 Orionis a 1.24.0. Retira la dependencia antigua y el registro explícito de
@@ -424,28 +458,21 @@ La verificación ejecuta estas tres etapas.
    únicamente las dependencias del cliente elegido.
 2. `npm run test:integration` arranca Vite y comprueba con Orionis las
    plantillas Jinja, las páginas de Inertia, los manifiestos y las traducciones.
-3. `npm run test:package` genera el archivo de npm, comprueba su contenido e
-   integridad y lo instala en un proyecto aislado. Valida el uso sin Inertia,
-   las integraciones con Inertia y los tipos de TypeScript con `NodeNext` y
-   `Bundler`.
+3. `npm run test:package` comprueba el contenido y la integridad del paquete. Primero verifica un proyecto TypeScript sin Inertia y después compila y renderiza una página React en TSX con Inertia. Valida los tipos instalados con resolución de módulos NodeNext y Bundler.
 
-## Publicación manual
+Ejecuta `npm run test:package -- dist` para guardar el paquete verificado y `SHA256SUMS.txt` en `dist/`. GitHub Actions ejecuta las pruebas en Ubuntu, Windows y macOS. Los mantenedores publican en npm de forma manual.
 
-GitHub Actions ejecuta las comprobaciones en Ubuntu y Windows con Node.js 22
-y 24. La publicación en npm es manual. Para conservar el archivo verificado
-y su suma SHA-256, ejecuta
-`npm run test:package -- ./dist` después de superar las pruebas. Comprueba
-que el archivo coincide con `dist/SHA256SUMS.txt`. Desde una cuenta
-autorizada para publicar el paquete, usa el mismo archivo verificado.
+## Cómo contribuir
 
-```sh
-npm publish ./dist/orionis-framework-vite-plugin-1.0.0.tgz --access public
-```
+<a href="https://orionis-framework.com/es/cosmo/"><img align="right" width="78" src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/cosmo-wave.webp" alt="Conoce a Cosmo, la mascota de Orionis" /></a>
 
-Comprueba la versión publicada en npm antes de hacer pública la versión
-de GitHub. Consulta los [cambios de la versión](CHANGELOG.md).
+Comparte tu idea en [Discussions](https://github.com/orgs/orionis-framework/discussions) o [informa de un error](https://github.com/orionis-framework/plugin-vite/issues) con un ejemplo mínimo, la integración que utilizas y las versiones de Orionis, Vite y Node.js.
 
-## Licencia
+[Historial de cambios](https://github.com/orionis-framework/plugin-vite/blob/master/CHANGELOG.md) · [Framework](https://github.com/orionis-framework/framework) · [Documentación](https://docs.orionis-framework.com/es/views/vite/) · [Patrocina Orionis](https://github.com/sponsors/rmunate)
 
-Copyright (c) Raúl Mauricio Uñate Castro. Distribuido bajo la
-[licencia MIT](LICENSE).
+---
+
+<p align="center">
+  Creado y mantenido por <a href="https://github.com/rmunate">Raúl Mauricio Uñate Castro</a><br />
+  Distribuido bajo la <a href="https://github.com/orionis-framework/plugin-vite/blob/master/LICENSE">licencia MIT</a>.
+</p>

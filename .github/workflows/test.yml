@@ -2,9 +2,9 @@ name: Vite
 
 on:
   push:
-    branches: [1.x]
+    branches: [master]
   pull_request:
-    branches: [1.x]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +17,7 @@ concurrency:
 jobs:
   plugin:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/master'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:

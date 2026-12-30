@@ -22,7 +22,7 @@ const clients = [
   { ...vueClient, nested: true },
   {
     adapter: 'react', plugin: react, page: 'Home.tsx', entry: 'resources/js/app.tsx',
-    component: 'export default function Home() { return <main>Orionis</main> }',
+    component: 'export default function Home({ title = "Orionis" }: { title?: string }) { return <main>{title}</main> }',
   },
   {
     adapter: 'svelte', plugin: svelte, page: 'Home.svelte',

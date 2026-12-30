@@ -4,6 +4,11 @@
 
 First stable release of `@orionis-framework/vite-plugin`, tested with [Orionis Framework 1.24.0](https://github.com/orionis-framework/framework/tree/v1.24.0).
 
+### TypeScript
+
+- Bundle declarations for the plugin, Inertia presets and translation adapters. Accept read-only entry lists and optional translation key unions with `createTranslator<Key>()` and `useTranslations<Key>()`.
+- Verify `.ts` and React `.tsx` consumers of the installed package with NodeNext and Bundler resolution. Exercise typed entries in Jinja and Inertia builds, including React server rendering.
+
 ### Jinja
 
 - Read the public disk, build directory, manifest name and private development marker from Reactor. Validate paths before writing outputs.
@@ -18,4 +23,4 @@ First stable release of `@orionis-framework/vite-plugin`, tested with [Orionis F
 
 ### Upgrading from 0.4.0
 
-Replace the starter’s local tarball dependency with the 1.0.0 archive or registry version and update the npm lockfile. Keep the native development base at `/` and the production URL at `/build/`. Check that the Vite entry matches `INERTIA_ENTRY`. Rebuild both bundles if you use SSR. See the [English](README.md) or [Spanish](README.es.md) guide.
+Install `@orionis-framework/vite-plugin@1.0.0` from npm and update the lockfile. Keep the native development base at `/` and the production URL at `/build/`. Check that the Vite entry matches `INERTIA_ENTRY`. Rebuild both bundles if you use SSR. See the [English](README.md) or [Spanish](README.es.md) guide.

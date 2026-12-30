@@ -50,6 +50,36 @@ test('build emits both entries and CSS to the configured Orionis public disk', a
   assert.equal(existsSync(paths.hotFile), false)
 })
 
+test('build a React TSX template entry from vite.config.ts with a typed source alias', async t => {
+  const paths = await fixture(t)
+  const input = 'resources/js/app.tsx'
+  await writeFile(join(paths.root, 'vite.config.ts'), [
+    "import { defineConfig } from 'vite'",
+    "import react from '@vitejs/plugin-react'",
+    "import orionis, { type OrionisOptions } from '../src/index.js'",
+    `const options: OrionisOptions = { input: '${input}', python: process.execPath, refresh: true }`,
+    'export default defineConfig({ plugins: [orionis(options), react()] })',
+  ].join('\n'))
+  await writeFile(join(paths.root, 'resources/js/title.ts'), 'export const title: string = "Orionis TSX"')
+  await writeFile(join(paths.root, input), [
+    "import { title } from '@/title'",
+    'const label: string = title',
+    'console.log(<h1>{label}</h1>)',
+  ].join('\n'))
+  await build({
+    root: paths.root, logLevel: 'silent',
+    build: { rolldownOptions: { output: { format: 'iife' } } },
+  })
+  const output = join(paths.publicPath, 'build')
+  const manifest = JSON.parse(await readFile(join(output, '.vite/manifest.json'), 'utf8'))
+  assert.equal(manifest[input].isEntry, true)
+  const code = await readFile(join(output, manifest[input].file), 'utf8')
+  const elements = []
+  runInNewContext(code, { console: { log: value => elements.push(value) } })
+  assert.equal(elements[0].type, 'h1')
+  assert.equal(elements[0].props.children, 'Orionis TSX')
+})
+
 test('join build paths without duplicating separators or altering the URL scheme', async t => {
   for (const [publicUrl, expected] of [
     ['/', '/build/'],

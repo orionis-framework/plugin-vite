@@ -7,16 +7,19 @@ export interface TranslationProps {
 
 type Replacements = Readonly<Record<string, unknown>>
 
-export interface Translator {
+/** Supply a string union to check translation keys, or omit it for dynamic catalogs. */
+export interface Translator<Key extends string = string> {
   /** Translate a key, using the supplied fallback or the key itself if missing. */
-  trans(key: string, replacements?: Replacements, fallback?: string): string
-  __: Translator['trans']
+  trans(key: Key, replacements?: Replacements, fallback?: string): string
+  __: Translator<Key>['trans']
   /** Select a plural segment and interpolate its placeholders, including :count. */
-  choice(key: string, count: number, replacements?: Replacements): string
+  choice(key: Key, count: number, replacements?: Replacements): string
   /** The active locale, or an empty string when the page has no catalog. */
   locale(): string
   locales(): readonly string[]
 }
 
 /** Read the latest catalog on each call, including after Inertia navigation. */
-export function createTranslator(resolve: () => TranslationProps | null | undefined): Translator
+export function createTranslator<Key extends string = string>(
+  resolve: () => TranslationProps | null | undefined,
+): Translator<Key>
