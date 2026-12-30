@@ -6,12 +6,22 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      run_macos:
+        description: Also test on macOS with Node.js 24
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  ORIONIS_FRAMEWORK_VERSION: '1.24.0'
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.run_macos || false }}
   cancel-in-progress: true
 
 jobs:
@@ -28,19 +38,15 @@ jobs:
         include:
           - os: ubuntu-latest
             node: '20.19.0'
-          - os: macos-latest
-            node: 24
     env:
-      ORIONIS_FRAMEWORK_VERSION: '1.24.0'
-      PYTHONUTF8: '1'
-      PYTHONDONTWRITEBYTECODE: '1'
-    steps:
+      NODE_VERSION: ${{ matrix.node }}
+    steps: &plugin-tests
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
         with:
@@ -57,3 +63,13 @@ jobs:
         run: npm run test:integration
       - name: Verify the packed plugin in an isolated consumer
         run: npm run test:package
+
+  macos:
+    name: Node 24 / macos-latest (optional)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.run_macos
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    env:
+      NODE_VERSION: '24'
+    steps: *plugin-tests

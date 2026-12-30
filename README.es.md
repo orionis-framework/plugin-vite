@@ -460,7 +460,9 @@ La verificación ejecuta estas tres etapas.
    plantillas Jinja, las páginas de Inertia, los manifiestos y las traducciones.
 3. `npm run test:package` comprueba el contenido y la integridad del paquete. Primero verifica un proyecto TypeScript sin Inertia y después compila y renderiza una página React en TSX con Inertia. Valida los tipos instalados con resolución de módulos NodeNext y Bundler.
 
-Ejecuta `npm run test:package -- dist` para guardar el paquete verificado y `SHA256SUMS.txt` en `dist/`. GitHub Actions ejecuta las pruebas en Ubuntu, Windows y macOS. Los mantenedores publican en npm de forma manual.
+Ejecuta `npm run test:package -- dist` para guardar el paquete verificado y `SHA256SUMS.txt` en `dist/`. Los mantenedores publican en npm de forma manual.
+
+Los pushes y las solicitudes de cambios a `master` ejecutan cinco comprobaciones obligatorias en Ubuntu y Windows. Para incluir macOS, abre el [flujo de Vite](https://github.com/orionis-framework/plugin-vite/actions/workflows/test.yml), elige **Run workflow** en `master` y marca **Also test on macOS with Node.js 24**. Esta prueba opcional no bloquea las fusiones.
 
 ## Cómo contribuir
 

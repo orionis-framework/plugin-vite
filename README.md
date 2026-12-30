@@ -425,7 +425,9 @@ checkout. The suite checks `ORIONIS_FRAMEWORK_VERSION` (default `1.24.0`).
 
 `npm run test:package` verifies the archive contents and integrity. It checks a TypeScript project without Inertia, then compiles and renders a React TSX page with Inertia. The installed types are checked with NodeNext and Bundler resolution.
 
-Run `npm run test:package -- dist` to keep the verified package and `SHA256SUMS.txt` in `dist/`. GitHub Actions runs checks on Ubuntu, Windows and macOS. Maintainers publish to npm manually.
+Run `npm run test:package -- dist` to keep the verified package and `SHA256SUMS.txt` in `dist/`. Maintainers publish to npm manually.
+
+Pushes and pull requests targeting `master` run five required checks on Ubuntu and Windows. To include macOS, open the [Vite workflow](https://github.com/orionis-framework/plugin-vite/actions/workflows/test.yml), choose **Run workflow** on `master` and select **Also test on macOS with Node.js 24**. This optional job does not block merges.
 
 ## Contributing
 
